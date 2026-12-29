@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
 """Terminal Dashboard for Your Daily Life."""
 
+import argparse
 import json
 import sys
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from dataclasses import replace
 
 import requests
+from rich import box
+from rich.align import Align
 from rich.console import Console
 from rich.layout import Layout
 from rich.live import Live
 from rich.panel import Panel
+from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 from rich.text import Text
-from rich.align import Align
-from rich.progress import Progress, SpinnerColumn, TextColumn
-from rich import box
+
+from termdash.config import TermDashConfig
 
 # ========== CONFIGURATION ==========
 CONFIG_FILE = Path.home() / ".dashboard_config.json"
@@ -48,7 +51,8 @@ def load_config():
             json.dump(DEFAULT_CONFIG, f, indent=2)
         return DEFAULT_CONFIG
 
-CONFIG = load_config()
+# Importing providers should not read or create a user's config file.
+CONFIG = DEFAULT_CONFIG
 
 def get_weather():
     """Fetch weather using wttr.in (no API key required)"""
@@ -147,12 +151,11 @@ def get_top_processes():
                 pass
         processes.sort(key=lambda x: x[1], reverse=True)
         return processes[:5]
-    except:
+    except Exception:
         return [("N/A", 0)]
 
 def get_calendar_events():
     """Simulate calendar (no API key) — replace with Google Calendar if needed"""
-    now = datetime.now()
     # Fake events for demo — you can extend with `icalendar` or Google API
     fake_events = [
         "🟢 10:00 AM - Standup",
@@ -280,6 +283,8 @@ def apply_cli_overrides(
     return config
 
 def main():
+    global CONFIG
+    CONFIG = load_config()
     console.clear()
     console.print("[bold green]🚀 Launching Vibe Dashboard...[/bold green]")
     
@@ -296,14 +301,11 @@ def main():
     
     layout = make_layout()
     
-    with Live(layout, screen=True, refresh_per_second=4) as live:
+    with Live(layout, screen=True, refresh_per_second=4):
         try:
             while True:
                 # Update all panels
                 layout["top"].update(render_header())
-                
-                left_columns = []
-                right_columns = []
                 
                 # Left side
                 layout["left"].update(
@@ -337,14 +339,14 @@ def main():
                 # Wait before refresh
                 import time
                 time.sleep(CONFIG['update_interval_seconds'])
-                
-except KeyboardInterrupt:
-    console.print("\n[bold yellow] Dashboard stopped.
-Stay productive![/bold yellow]")
+        except KeyboardInterrupt:
+            console.print("\n[bold yellow] Dashboard stopped.\nStay productive![/bold yellow]")
 
 if __name__ == "__main__":
     try:
         main()
     except Exception as e:
         console.print(f"[red]Error: {e}[/red]")
-        console.print("[yellow]Tip: Run 'pip install rich requests python-dotenv psutil' first[/yellow]")
+        console.print(
+            "[yellow]Tip: Run 'pip install rich requests python-dotenv psutil' first[/yellow]"
+        )
